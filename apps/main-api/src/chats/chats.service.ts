@@ -227,18 +227,18 @@ export class ChatsService {
       throw new BadRequestException(ERROR_MESSAGES.CANNOT_REMOVE_SELF_FROM_CHAT);
     }
 
-    const participant = await this.prisma.chatParticipant.findUnique({
-      where: { profileId_chatId: { profileId: targetProfileId, chatId } },
-    });
-
-    if (!participant) {
-      throw new NotFoundException(ERROR_MESSAGES.PARTICIPANT_NOT_IN_CHAT);
+    try {
+      await this.prisma.chatParticipant.delete({
+        where: {
+          profileId_chatId: { profileId: targetProfileId, chatId },
+        },
+      });
+    } catch (error: unknown) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException(ERROR_MESSAGES.PARTICIPANT_NOT_IN_CHAT);
+      }
+      throw error;
     }
-    await this.prisma.chatParticipant.delete({
-      where: {
-        profileId_chatId: { profileId: targetProfileId, chatId },
-      },
-    });
 
     return { message: SUCCESS_MESSAGES.PARTICIPANT_REMOVED };
   }
