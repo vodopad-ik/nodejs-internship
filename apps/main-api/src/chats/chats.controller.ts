@@ -25,6 +25,7 @@ import {
 import { AccessGuard } from '../auth/guards/access.guard';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import { ChatsGateway } from './chats.gateway';
 import { ChatsService } from './chats.service';
 import { AddParticipantsDto } from './dto/add-participants.dto';
 import { CreateGroupChatDto } from './dto/create-group-chat.dto';
@@ -43,6 +44,7 @@ export class ChatsController {
   constructor(
     private readonly chatsService: ChatsService,
     private readonly messagesService: MessagesService,
+    private readonly chatsGateway: ChatsGateway,
   ) {}
 
   @Post('private')
@@ -51,7 +53,13 @@ export class ChatsController {
   @ApiBadRequestResponse({ description: 'Cannot create a private chat with yourself' })
   @ApiNotFoundResponse({ description: 'Target profile not found' })
   async createOrGetPrivateChat(@CurrentUserId() userId: string, @Body() dto: CreatePrivateChatDto) {
-    return this.chatsService.createOrGetPrivateChat(userId, dto);
+    const chat = await this.chatsService.createOrGetPrivateChat(userId, dto);
+    this.chatsGateway.syncChatCreated(
+      chat.id,
+      chat,
+      chat.participants.map((participant) => participant.profileId),
+    );
+    return chat;
   }
 
   @Post('group')
@@ -60,7 +68,13 @@ export class ChatsController {
   @ApiBadRequestResponse({ description: 'Group chat requires at least 3 participants' })
   @ApiNotFoundResponse({ description: 'One or more participant profiles not found' })
   async createGroupChat(@CurrentUserId() userId: string, @Body() dto: CreateGroupChatDto) {
-    return this.chatsService.createGroupChat(userId, dto);
+    const chat = await this.chatsService.createGroupChat(userId, dto);
+    this.chatsGateway.syncChatCreated(
+      chat.id,
+      chat,
+      chat.participants.map((participant) => participant.profileId),
+    );
+    return chat;
   }
 
   @Get()
@@ -92,7 +106,9 @@ export class ChatsController {
     @Param('chatId') chatId: string,
     @Body() dto: UpdateGroupChatDto,
   ) {
-    return this.chatsService.updateGroupChat(userId, chatId, dto);
+    const chat = await this.chatsService.updateGroupChat(userId, chatId, dto);
+    this.chatsGateway.emitChatUpdated(chatId, chat);
+    return chat;
   }
 
   @Post(':chatId/participants')
@@ -107,7 +123,9 @@ export class ChatsController {
     @Param('chatId') chatId: string,
     @Body() dto: AddParticipantsDto,
   ) {
-    return this.chatsService.addParticipants(userId, chatId, dto);
+    const chat = await this.chatsService.addParticipants(userId, chatId, dto);
+    this.chatsGateway.syncParticipantsAdded(chatId, chat, dto.profileIds);
+    return chat;
   }
 
   @Delete(':chatId/participants/:profileId')
@@ -123,7 +141,9 @@ export class ChatsController {
     @Param('chatId') chatId: string,
     @Param('profileId') profileId: string,
   ) {
-    return this.chatsService.removeParticipant(userId, chatId, profileId);
+    const result = await this.chatsService.removeParticipant(userId, chatId, profileId);
+    this.chatsGateway.syncParticipantRemoved(chatId, profileId);
+    return result;
   }
 
   @Post(':chatId/leave')
@@ -139,7 +159,9 @@ export class ChatsController {
     @Param('chatId') chatId: string,
     @Body() dto: LeaveChatDto,
   ) {
-    return this.chatsService.leaveGroupChat(userId, chatId, dto);
+    const result = await this.chatsService.leaveGroupChat(userId, chatId, dto);
+    this.chatsGateway.syncParticipantRemoved(chatId, result.profileId, result.newAdminProfileId);
+    return { message: result.message };
   }
 
   @Get(':chatId/messages')
@@ -168,7 +190,9 @@ export class ChatsController {
     @Param('chatId') chatId: string,
     @Body() dto: CreateMessageDto,
   ) {
-    return this.messagesService.createMessage(userId, chatId, dto);
+    const message = await this.messagesService.createMessage(userId, chatId, dto);
+    this.chatsGateway.emitMessageNew(chatId, message);
+    return message;
   }
 
   @Patch(':chatId/messages/:messageId')
@@ -185,7 +209,9 @@ export class ChatsController {
     @Param('messageId') messageId: string,
     @Body() dto: UpdateMessageDto,
   ) {
-    return this.messagesService.updateMessage(userId, chatId, messageId, dto);
+    const message = await this.messagesService.updateMessage(userId, chatId, messageId, dto);
+    this.chatsGateway.emitMessageUpdated(chatId, message);
+    return message;
   }
 
   @Delete(':chatId/messages/:messageId')
@@ -201,6 +227,8 @@ export class ChatsController {
     @Param('chatId') chatId: string,
     @Param('messageId') messageId: string,
   ) {
-    return this.messagesService.deleteMessage(userId, chatId, messageId);
+    const message = await this.messagesService.deleteMessage(userId, chatId, messageId);
+    this.chatsGateway.emitMessageDeleted(chatId, message);
+    return message;
   }
 }
