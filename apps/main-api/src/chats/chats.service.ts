@@ -227,23 +227,27 @@ export class ChatsService {
       throw new BadRequestException(ERROR_MESSAGES.CANNOT_REMOVE_SELF_FROM_CHAT);
     }
 
-    const participant = await this.prisma.chatParticipant.findUnique({
-      where: { profileId_chatId: { profileId: targetProfileId, chatId } },
-    });
-
-    if (!participant) {
-      throw new NotFoundException(ERROR_MESSAGES.PARTICIPANT_NOT_IN_CHAT);
+    try {
+      await this.prisma.chatParticipant.delete({
+        where: {
+          profileId_chatId: { profileId: targetProfileId, chatId },
+        },
+      });
+    } catch (error: unknown) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException(ERROR_MESSAGES.PARTICIPANT_NOT_IN_CHAT);
+      }
+      throw error;
     }
-    await this.prisma.chatParticipant.delete({
-      where: {
-        profileId_chatId: { profileId: targetProfileId, chatId },
-      },
-    });
 
     return { message: SUCCESS_MESSAGES.PARTICIPANT_REMOVED };
   }
 
-  async leaveGroupChat(userId: string, chatId: string, dto: LeaveChatDto) {
+  async leaveGroupChat(
+    userId: string,
+    chatId: string,
+    dto: LeaveChatDto,
+  ): Promise<{ message: string; profileId: string; newAdminProfileId?: string }> {
     const currentProfile = await this.usersService.getProfileByUserId(userId);
     const { chat, participant } = await this.assertParticipant(chatId, currentProfile.id);
     if (!chat.isGroup) {
@@ -255,14 +259,14 @@ export class ChatsService {
 
     if (others.length === 0) {
       await this.prisma.chat.delete({ where: { id: chatId } });
-      return { message: SUCCESS_MESSAGES.LEFT_GROUP_CHAT };
+      return { message: SUCCESS_MESSAGES.LEFT_GROUP_CHAT, profileId: currentProfile.id };
     }
 
     if (participant.role === ChatParticipantRole.MEMBER) {
       await this.prisma.chatParticipant.delete({
         where: { profileId_chatId: { profileId: currentProfile.id, chatId } },
       });
-      return { message: SUCCESS_MESSAGES.LEFT_GROUP_CHAT };
+      return { message: SUCCESS_MESSAGES.LEFT_GROUP_CHAT, profileId: currentProfile.id };
     }
 
     if (!dto.newAdminProfileId) {
@@ -283,6 +287,18 @@ export class ChatsService {
         where: { profileId_chatId: { profileId: currentProfile.id, chatId } },
       }),
     ]);
-    return { message: SUCCESS_MESSAGES.LEFT_GROUP_CHAT };
+    return {
+      message: SUCCESS_MESSAGES.LEFT_GROUP_CHAT,
+      profileId: currentProfile.id,
+      newAdminProfileId: dto.newAdminProfileId,
+    };
+  }
+
+  async getUserChatIds(profileId: string): Promise<string[]> {
+    const participants = await this.prisma.chatParticipant.findMany({
+      where: { profileId },
+      select: { chatId: true },
+    });
+    return participants.map((participant) => participant.chatId);
   }
 }
