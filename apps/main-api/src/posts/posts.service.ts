@@ -5,10 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../common/constants/messages.constants';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import { extractMentionUsernames } from '../common/utils/mention.util';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
+import { NOTIFICATION_PREVIEW_MAX_LENGTH } from '../notifications/constants/notifications.constants';
+import { NotificationsProducerService } from '../notifications/notifications-producer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -21,7 +24,57 @@ export class PostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly notificationsProducer: NotificationsProducerService,
   ) {}
+
+  private async dispatchPostCreatedNotifications(
+    authorProfile: { id: string; username: string; displayName: string | null },
+    post: { id: string; content: string | null },
+  ): Promise<void> {
+    const mentionedUsernames = extractMentionUsernames(post.content ?? '');
+
+    const [followers, mentionedProfiles] = await Promise.all([
+      this.prisma.profileFollow.findMany({
+        where: { profileId: authorProfile.id, accepted: true },
+        select: { followerId: true },
+      }),
+      mentionedUsernames.length > 0
+        ? this.prisma.profile.findMany({
+            where: { username: { in: mentionedUsernames, mode: 'insensitive' } },
+            select: { id: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const preview = post.content
+      ? post.content.slice(0, NOTIFICATION_PREVIEW_MAX_LENGTH)
+      : undefined;
+
+    this.notificationsProducer.publishMany(
+      followers.map((follower) => ({
+        type: NotificationType.NEW_POST,
+        receiverProfileId: follower.followerId,
+        actorProfileId: authorProfile.id,
+        actorUsername: authorProfile.username,
+        actorDisplayName: authorProfile.displayName,
+        entityId: post.id,
+        preview,
+      })),
+    );
+
+    this.notificationsProducer.publishMany(
+      mentionedProfiles.map((mentioned) => ({
+        type: NotificationType.MENTION,
+        receiverProfileId: mentioned.id,
+        actorProfileId: authorProfile.id,
+        actorUsername: authorProfile.username,
+        actorDisplayName: authorProfile.displayName,
+        entityId: post.id,
+        preview,
+        metadata: { source: 'post' },
+      })),
+    );
+  }
 
   private async getPostAndCheckOwnership(postId: string, userId: string) {
     const profile = await this.usersService.getProfileByUserId(userId);
@@ -139,6 +192,8 @@ export class PostsService {
       },
       include: this.getPostInclude(profile.id),
     });
+
+    await this.dispatchPostCreatedNotifications(profile, post);
 
     return toPostResponse(post);
   }
@@ -309,6 +364,17 @@ export class PostsService {
     }
 
     await this.prisma.postLike.create({ data: { postId, profileId: currentProfile.id } });
+
+    this.notificationsProducer.publish({
+      type: NotificationType.POST_LIKE,
+      receiverProfileId: post.profileId,
+      actorProfileId: currentProfile.id,
+      actorUsername: currentProfile.username,
+      actorDisplayName: currentProfile.displayName,
+      entityId: postId,
+      preview: post.content ? post.content.slice(0, NOTIFICATION_PREVIEW_MAX_LENGTH) : undefined,
+    });
+
     return { message: SUCCESS_MESSAGES.POST_LIKED };
   }
 

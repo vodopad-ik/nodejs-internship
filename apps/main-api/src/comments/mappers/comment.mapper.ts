@@ -1,4 +1,4 @@
-import { extractMentionUsernames } from '../utils/mention.util';
+import { extractMentionUsernames } from '../../common/utils/mention.util';
 
 export interface MentionProfile {
   id: string;

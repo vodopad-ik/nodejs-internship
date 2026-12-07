@@ -5,10 +5,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Profile } from '@prisma/client';
+import { NotificationType, Prisma, Profile } from '@prisma/client';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../common/constants/messages.constants';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
+import { NotificationsProducerService } from '../notifications/notifications-producer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { toFollowResponseDto } from './mappers/follow.mapper';
@@ -18,6 +19,7 @@ export class FollowsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly notificationsProducer: NotificationsProducerService,
   ) {}
 
   private async assertCanViewProfile(targetProfile: Profile, currentUserId: string): Promise<void> {
@@ -73,6 +75,16 @@ export class FollowsService {
         followerId: currentProfile.id,
         accepted: targetProfile.isPublic,
       },
+    });
+
+    this.notificationsProducer.publish({
+      type: targetProfile.isPublic
+        ? NotificationType.NEW_FOLLOWER
+        : NotificationType.FOLLOW_REQUEST,
+      receiverProfileId: targetProfile.id,
+      actorProfileId: currentProfile.id,
+      actorUsername: currentProfile.username,
+      actorDisplayName: currentProfile.displayName,
     });
 
     return toFollowResponseDto(follow);

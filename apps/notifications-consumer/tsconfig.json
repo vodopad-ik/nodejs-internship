@@ -1,0 +1,11 @@
+{
+  "extends": "@innogram/tsconfig/nestjs.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "jsx": "react-jsx",
+    "strictPropertyInitialization": false,
+    "ignoreDeprecations": "5.0"
+  },
+  "include": ["src/**/*"]
+}

@@ -4,9 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
 import { ERROR_MESSAGES } from '../common/constants/messages.constants';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
+import { NOTIFICATION_PREVIEW_MAX_LENGTH } from '../notifications/constants/notifications.constants';
+import { NotificationsProducerService } from '../notifications/notifications-producer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { ChatsService } from './chats.service';
@@ -21,6 +24,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly chatsService: ChatsService,
+    private readonly notificationsProducer: NotificationsProducerService,
   ) {}
 
   private async getMessageAndCheckOwnership(chatId: string, messageId: string, userId: string) {
@@ -93,6 +97,28 @@ export class MessagesService {
       }),
       this.prisma.chat.update({ where: { id: chatId }, data: { updatedAt: new Date() } }),
     ]);
+
+    const recipients = await this.prisma.chatParticipant.findMany({
+      where: { chatId, profileId: { not: currentProfile.id } },
+      select: { profileId: true },
+    });
+
+    const preview = message.content
+      ? message.content.slice(0, NOTIFICATION_PREVIEW_MAX_LENGTH)
+      : 'Sent an attachment';
+
+    this.notificationsProducer.publishMany(
+      recipients.map((recipient) => ({
+        type: NotificationType.CHAT_MESSAGE,
+        receiverProfileId: recipient.profileId,
+        actorProfileId: currentProfile.id,
+        actorUsername: currentProfile.username,
+        actorDisplayName: currentProfile.displayName,
+        entityId: chatId,
+        secondaryEntityId: message.id,
+        preview,
+      })),
+    );
 
     return toMessageResponse(message);
   }
