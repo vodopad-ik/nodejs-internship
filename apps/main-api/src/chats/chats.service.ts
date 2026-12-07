@@ -4,10 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ChatParticipantRole, Prisma } from '@prisma/client';
+import { ChatParticipantRole, NotificationType, Prisma } from '@prisma/client';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../common/constants/messages.constants';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
+import { NotificationsProducerService } from '../notifications/notifications-producer.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CHAT_INCLUDE } from './constants/chat-queries.constants';
@@ -23,6 +24,7 @@ export class ChatsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly notificationsProducer: NotificationsProducerService,
   ) {}
 
   async assertParticipant(chatId: string, profileId: string) {
@@ -133,6 +135,19 @@ export class ChatsService {
       },
       include: CHAT_INCLUDE,
     });
+
+    this.notificationsProducer.publishMany(
+      otherIds.map((receiverProfileId) => ({
+        type: NotificationType.GROUP_CHAT_CREATED,
+        receiverProfileId,
+        actorProfileId: currentProfile.id,
+        actorUsername: currentProfile.username,
+        actorDisplayName: currentProfile.displayName,
+        entityId: chat.id,
+        preview: chat.title ?? undefined,
+      })),
+    );
+
     return toChatResponse(chat, currentProfile.id);
   }
 

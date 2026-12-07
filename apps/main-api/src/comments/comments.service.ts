@@ -5,17 +5,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../common/constants/messages.constants';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import { extractMentionUsernames } from '../common/utils/mention.util';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
+import { NOTIFICATION_PREVIEW_MAX_LENGTH } from '../notifications/constants/notifications.constants';
+import { NotificationsProducerService } from '../notifications/notifications-producer.service';
 import { PostsService } from '../posts/posts.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
 import { MentionProfile, toCommentResponse } from './mappers/comment.mapper';
-import { extractMentionUsernames } from './utils/mention.util';
 
 @Injectable()
 export class CommentsService {
@@ -23,6 +25,7 @@ export class CommentsService {
     private readonly prisma: PrismaService,
     private readonly postsService: PostsService,
     private readonly usersService: UsersService,
+    private readonly notificationsProducer: NotificationsProducerService,
   ) {}
 
   private getCommentInclude(currentProfileId: string) {
@@ -127,6 +130,37 @@ export class CommentsService {
     });
 
     const mentionsMap = await this.buildMentionsMap([comment.content]);
+    const preview = comment.content.slice(0, NOTIFICATION_PREVIEW_MAX_LENGTH);
+
+    this.notificationsProducer.publish({
+      type: NotificationType.NEW_COMMENT,
+      receiverProfileId: post.profileId,
+      actorProfileId: currentProfile.id,
+      actorUsername: currentProfile.username,
+      actorDisplayName: currentProfile.displayName,
+      entityId: postId,
+      secondaryEntityId: comment.id,
+      preview,
+    });
+
+    for (const mentionedProfile of mentionsMap.values()) {
+      if (mentionedProfile.id === currentProfile.id || mentionedProfile.id === post.profileId) {
+        continue;
+      }
+
+      this.notificationsProducer.publish({
+        type: NotificationType.MENTION,
+        receiverProfileId: mentionedProfile.id,
+        actorProfileId: currentProfile.id,
+        actorUsername: currentProfile.username,
+        actorDisplayName: currentProfile.displayName,
+        entityId: postId,
+        secondaryEntityId: comment.id,
+        preview,
+        metadata: { source: 'comment' },
+      });
+    }
+
     return toCommentResponse(comment, mentionsMap);
   }
 
@@ -197,7 +231,7 @@ export class CommentsService {
 
   async likeComment(commentId: string, userId: string) {
     const currentProfile = await this.usersService.getProfileByUserId(userId);
-    const { post } = await this.getCommentWithAccessCheck(commentId, currentProfile.id);
+    const { comment, post } = await this.getCommentWithAccessCheck(commentId, currentProfile.id);
     if (post.isArchived) {
       throw new BadRequestException(ERROR_MESSAGES.ARCHIVED_POST_CANNOT_BE_MODIFIED);
     }
@@ -209,6 +243,18 @@ export class CommentsService {
       throw new ConflictException(ERROR_MESSAGES.COMMENT_ALREADY_LIKED);
     }
     await this.prisma.commentLike.create({ data: { commentId, profileId: currentProfile.id } });
+
+    this.notificationsProducer.publish({
+      type: NotificationType.COMMENT_LIKE,
+      receiverProfileId: comment.profileId,
+      actorProfileId: currentProfile.id,
+      actorUsername: currentProfile.username,
+      actorDisplayName: currentProfile.displayName,
+      entityId: post.id,
+      secondaryEntityId: comment.id,
+      preview: comment.content.slice(0, NOTIFICATION_PREVIEW_MAX_LENGTH),
+    });
+
     return { message: SUCCESS_MESSAGES.COMMENT_LIKED };
   }
 
