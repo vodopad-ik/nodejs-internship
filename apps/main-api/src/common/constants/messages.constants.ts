@@ -53,6 +53,11 @@ export const ERROR_MESSAGES = {
   MESSAGE_ALREADY_DELETED: 'Message is already deleted',
   REPLY_MESSAGE_NOT_FOUND: 'Replied message not found',
   REPLY_MESSAGE_WRONG_CHAT: 'Replied message does not belong to this chat',
+  FORBIDDEN_RESOURCE: 'You do not have permission to perform this action',
+  NOTIFICATION_NOT_FOUND: 'Notification not found',
+  NOT_ALLOWED_TO_ACCESS_NOTIFICATION: 'You are not allowed to access this notification',
+  PROFILE_CONFIGURATION_NOT_FOUND: 'Profile configuration not found',
+  PROFILE_CONFIGURATION_KEY_EXISTS: 'Profile configuration with this key already exists',
 } as const;
 
 export const SUCCESS_MESSAGES = {
@@ -65,4 +70,7 @@ export const SUCCESS_MESSAGES = {
   COMMENT_UNLIKED: 'Comment unliked successfully',
   PARTICIPANT_REMOVED: 'Participant removed from group chat',
   LEFT_GROUP_CHAT: 'Successfully left group chat',
+  ALL_NOTIFICATIONS_MARKED_WATCHED: 'All notifications marked as watched',
+  NOTIFICATION_DELETED: 'Notification deleted successfully',
+  PROFILE_CONFIGURATION_DELETED: 'Profile configuration deleted successfully',
 } as const;
