@@ -7,8 +7,10 @@ import { ChatsModule } from './chats/chats.module';
 import { CommentsModule } from './comments/comments.module';
 import { FollowsModule } from './follows/follows.module';
 import { NotificationsProducerModule } from './notifications/notifications-producer.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ProfileConfigurationsModule } from './profile-configurations/profile-configurations.module';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 
@@ -25,6 +27,8 @@ import { UsersModule } from './users/users.module';
     FollowsModule,
     CommentsModule,
     ChatsModule,
+    NotificationsModule,
+    ProfileConfigurationsModule,
   ],
   controllers: [AppController],
   providers: [],
