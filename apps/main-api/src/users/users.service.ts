@@ -4,6 +4,15 @@ import { ERROR_MESSAGES } from '../common/constants/messages.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 
+export interface CreateUserWithProfileInput {
+  id: string;
+  email: string;
+  username: string;
+  displayName?: string;
+  birthday?: string;
+  avatarUrl?: string;
+}
+
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -18,7 +27,7 @@ export class UsersService {
     return profile;
   }
 
-  create(data: { id: string; email: string; username: string; displayName?: string }) {
+  create(data: CreateUserWithProfileInput) {
     return this.prisma.user.create({
       data: {
         id: data.id,
@@ -27,6 +36,8 @@ export class UsersService {
           create: {
             username: data.username,
             displayName: data.displayName || data.username,
+            ...(data.birthday ? { birthday: new Date(data.birthday) } : {}),
+            ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
           },
         },
       },
@@ -44,9 +55,12 @@ export class UsersService {
     });
   }
 
-  async findOne(id: string): Promise<User | null> {
+  async findOne(id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
+      include: {
+        profile: true,
+      },
     });
     if (!user) {
       throw new NotFoundException(ERROR_MESSAGES.USER_NOT_FOUND);
