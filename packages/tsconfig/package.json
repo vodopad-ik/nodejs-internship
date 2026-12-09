@@ -5,6 +5,7 @@
   "files": [
     "base.json",
     "nestjs.json",
+    "nextjs.json",
     "express.json"
   ]
 }
