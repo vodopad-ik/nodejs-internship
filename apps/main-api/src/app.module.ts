@@ -11,6 +11,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProfileConfigurationsModule } from './profile-configurations/profile-configurations.module';
+import { ProfilesModule } from './profiles/profiles.module';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 
@@ -21,6 +22,7 @@ import { UsersModule } from './users/users.module';
     NotificationsProducerModule,
     UsersModule,
     AuthModule,
+    ProfilesModule,
     AssetsModule,
     StorageModule,
     PostsModule,
