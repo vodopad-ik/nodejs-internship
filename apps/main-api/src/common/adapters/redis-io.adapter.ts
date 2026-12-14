@@ -12,7 +12,11 @@ export class RedisIoAdapter extends IoAdapter {
 
   constructor(
     app: INestApplicationContext,
-    private readonly corsOrigins: string[] = ['http://localhost:3000', 'https://my-app.com'],
+    private readonly corsOrigins: string[] = [
+      'http://localhost:3002',
+      'http://localhost:3000',
+      'https://my-app.com',
+    ],
   ) {
     super(app);
   }

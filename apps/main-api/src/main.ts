@@ -32,7 +32,7 @@ async function bootstrap() {
   const rawCorsOrigins = configService.get<string>('CORS_ORIGINS');
   const corsOrigins = rawCorsOrigins
     ? rawCorsOrigins.split(',').map((origin) => origin.trim())
-    : ['http://localhost:3000', 'https://my-app.com'];
+    : ['http://localhost:3002', 'http://localhost:3000', 'https://my-app.com'];
 
   app.enableCors({
     origin: corsOrigins,

@@ -58,6 +58,10 @@ export const ERROR_MESSAGES = {
   NOT_ALLOWED_TO_ACCESS_NOTIFICATION: 'You are not allowed to access this notification',
   PROFILE_CONFIGURATION_NOT_FOUND: 'Profile configuration not found',
   PROFILE_CONFIGURATION_KEY_EXISTS: 'Profile configuration with this key already exists',
+  PROFILE_ALREADY_DELETED: 'Profile is already scheduled for deletion',
+  PROFILE_NOT_DELETED: 'Profile is active and does not require recovery',
+  PROFILE_RECOVERY_EXPIRED:
+    'Profile recovery window of 30 days has expired and the account can no longer be restored',
 } as const;
 
 export const SUCCESS_MESSAGES = {
@@ -73,4 +77,7 @@ export const SUCCESS_MESSAGES = {
   ALL_NOTIFICATIONS_MARKED_WATCHED: 'All notifications marked as watched',
   NOTIFICATION_DELETED: 'Notification deleted successfully',
   PROFILE_CONFIGURATION_DELETED: 'Profile configuration deleted successfully',
+  PROFILE_SOFT_DELETED:
+    'Profile scheduled for deletion. You can recover your account within 30 days',
+  PROFILE_RECOVERED: 'Profile recovered successfully',
 } as const;
