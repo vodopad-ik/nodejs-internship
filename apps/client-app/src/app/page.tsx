@@ -1,8 +1,31 @@
+'use client';
+
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { APP_ROUTES } from '@/config/routes';
+import { useAuth } from '@/context/auth-context';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export default function HomePage() {
+  const { status } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      router.replace(APP_ROUTES.FEED);
+    }
+  }, [status, router]);
+
+  if (status === 'loading' || status === 'authenticated') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-surface-muted">
+        <Spinner size="lg" label="Checking session..." />
+      </main>
+    );
+  }
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-surface-muted px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
