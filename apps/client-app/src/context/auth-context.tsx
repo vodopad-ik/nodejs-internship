@@ -99,25 +99,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshToken: authResponse.refreshToken,
       });
 
-      try {
-        if (avatarFile) {
+      let updatedWithAvatar: MyProfileData | null = null;
+      if (avatarFile) {
+        try {
           const uploadedAssets = await assetsApi.uploadFiles(
             [avatarFile],
             authResponse.accessToken,
           );
           const avatarUrl = uploadedAssets[0]?.filePath;
           if (avatarUrl) {
-            const updatedProfile = await profilesApi.updateMe(
-              { avatarUrl },
-              authResponse.accessToken,
-            );
-            setAccount(updatedProfile);
-            setStatus('authenticated');
-            return updatedProfile;
+            updatedWithAvatar = await profilesApi.updateMe({ avatarUrl }, authResponse.accessToken);
           }
+        } catch {
+          // Account is already registered; fall back to hydrating profile without locking out the user
         }
+      }
 
-        const profileData = await profilesApi.getMe();
+      try {
+        const profileData = updatedWithAvatar ?? (await profilesApi.getMe());
         setAccount(profileData);
         setStatus('authenticated');
         return profileData;
