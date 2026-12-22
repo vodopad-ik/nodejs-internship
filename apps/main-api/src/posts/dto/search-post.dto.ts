@@ -1,7 +1,7 @@
 import { IsNotEmpty, IsString, MinLength } from 'class-validator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { PostFilterQueryDto } from './post-filter-query.dto';
 
-export class SearchPostDto extends PaginationQueryDto {
+export class SearchPostDto extends PostFilterQueryDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(1)
