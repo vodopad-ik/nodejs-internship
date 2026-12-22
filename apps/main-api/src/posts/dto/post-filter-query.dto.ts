@@ -1,6 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional } from 'class-validator';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import {
+  DEFAULT_SORT_ORDER,
+  PaginationQueryDto,
+  SORT_ORDER_VALUES,
+  SortOrder,
+} from '../../common/dto/pagination-query.dto';
 
 export const POST_SORT_BY_VALUES = [
   'updatedAt',
@@ -10,10 +15,6 @@ export const POST_SORT_BY_VALUES = [
 ] as const;
 export type PostSortBy = (typeof POST_SORT_BY_VALUES)[number];
 export const DEFAULT_POST_SORT_BY: PostSortBy = 'updatedAt';
-
-export const SORT_ORDER_VALUES = ['desc', 'asc'] as const;
-export type SortOrder = (typeof SORT_ORDER_VALUES)[number];
-export const DEFAULT_SORT_ORDER: SortOrder = 'desc';
 
 export const POST_MEDIA_FILTER_VALUES = ['all', 'image', 'video'] as const;
 export type PostMediaFilter = (typeof POST_MEDIA_FILTER_VALUES)[number];

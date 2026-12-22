@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { NotificationType, Prisma } from '@prisma/client';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../common/constants/messages.constants';
-import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import {
+  DEFAULT_SORT_ORDER,
+  PaginationQueryDto,
+  SortOrder,
+} from '../common/dto/pagination-query.dto';
 import { extractMentionUsernames } from '../common/utils/mention.util';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
 import { NOTIFICATION_PREVIEW_MAX_LENGTH } from '../notifications/constants/notifications.constants';
@@ -17,11 +21,9 @@ import { UsersService } from '../users/users.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import {
   DEFAULT_POST_SORT_BY,
-  DEFAULT_SORT_ORDER,
   PostFilterQueryDto,
   PostMediaFilter,
   PostSortBy,
-  SortOrder,
 } from './dto/post-filter-query.dto';
 import { SearchPostDto } from './dto/search-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
