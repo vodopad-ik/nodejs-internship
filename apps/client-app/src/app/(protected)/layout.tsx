@@ -1,6 +1,7 @@
 'use client';
 
 import { AppShell } from '@/components/layout/app-shell';
+import { AccountRecoveryCard } from '@/components/profile/account-recovery-card';
 import { Spinner } from '@/components/ui/spinner';
 import { APP_ROUTES } from '@/config/routes';
 import { useAuth } from '@/context/auth-context';
@@ -8,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
-  const { status, account, logout } = useAuth();
+  const { status, account, isDeletedPendingRecovery, setAccount, logout } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -25,10 +26,9 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const handleLogout = () => {
-    void logout().then(() => {
-      router.replace(APP_ROUTES.LOGIN);
-    });
+  const handleLogout = async () => {
+    await logout();
+    router.replace(APP_ROUTES.LOGIN);
   };
 
   return (
@@ -38,9 +38,21 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
         displayName: account.profile.displayName,
         avatarUrl: account.profile.avatarUrl,
       }}
-      onLogout={handleLogout}
+      onLogout={() => {
+        void handleLogout();
+      }}
     >
-      {children}
+      {isDeletedPendingRecovery ? (
+        <AccountRecoveryCard
+          account={account}
+          onRecovered={setAccount}
+          onSignOut={() => {
+            void handleLogout();
+          }}
+        />
+      ) : (
+        children
+      )}
     </AppShell>
   );
 }

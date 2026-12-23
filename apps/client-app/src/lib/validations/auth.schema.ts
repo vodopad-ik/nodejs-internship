@@ -14,7 +14,7 @@ export function getLocalTodayIsoDate(referenceDate: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-function isValidBirthDate(value: string): boolean {
+export function isValidBirthDate(value: string): boolean {
   if (!ISO_DATE_PATTERN.test(value)) {
     return false;
   }
