@@ -246,7 +246,7 @@ export function PostFormModal({
     <ModalDialog
       isOpen={isOpen}
       onClose={handleSafeClose}
-      closeOnBackdrop={!isSubmitting}
+      isDismissible={!isSubmitting}
       maxWidthClassName="max-w-2xl"
       title={isEditMode ? 'Edit post' : 'Create new post'}
       description={

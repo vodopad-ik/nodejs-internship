@@ -55,7 +55,7 @@ export function DeletePostDialog({ post, onClose, onDeleted }: DeletePostDialogP
     <ModalDialog
       isOpen={isOpen}
       onClose={handleSafeClose}
-      closeOnBackdrop={!isDeleting}
+      isDismissible={!isDeleting}
       title="Delete post?"
       description="This action permanently removes the post, its likes, and its comments."
     >

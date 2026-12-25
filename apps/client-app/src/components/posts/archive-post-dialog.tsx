@@ -65,7 +65,7 @@ export function ArchivePostDialog({ post, onClose, onUpdated }: ArchivePostDialo
     <ModalDialog
       isOpen={isOpen}
       onClose={handleSafeClose}
-      closeOnBackdrop={!isSubmitting}
+      isDismissible={!isSubmitting}
       title={isRestoring ? 'Restore post from archive?' : 'Archive post?'}
       description={
         isRestoring
