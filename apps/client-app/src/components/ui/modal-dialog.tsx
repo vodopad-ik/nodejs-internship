@@ -9,6 +9,8 @@ export interface ModalDialogProps {
   title: string;
   description?: string;
   closeOnBackdrop?: boolean;
+  /** When false, Esc, the close button and backdrop clicks are ignored (e.g. while a request is pending). */
+  isDismissible?: boolean;
   maxWidthClassName?: string;
   children: ReactNode;
 }
@@ -19,12 +21,15 @@ export function ModalDialog({
   title,
   description,
   closeOnBackdrop = true,
+  isDismissible = true,
   maxWidthClassName = 'max-w-lg',
   children,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pressedOutsideRef = useRef(false);
   const onCloseRef = useRef(onClose);
+  const isOpenRef = useRef(isOpen);
+  const isDismissibleRef = useRef(isDismissible);
   const titleId = useId();
   const descriptionId = useId();
 
@@ -33,7 +38,12 @@ export function ModalDialog({
   }, [onClose]);
 
   useEffect(() => {
+    isDismissibleRef.current = isDismissible;
+  }, [isDismissible]);
+
+  useEffect(() => {
     const dialog = dialogRef.current;
+    isOpenRef.current = isOpen;
     if (!dialog) {
       return;
     }
@@ -51,13 +61,26 @@ export function ModalDialog({
       return;
     }
 
+    const handleCancel = (event: Event) => {
+      if (!isDismissibleRef.current) {
+        event.preventDefault();
+      }
+    };
+
     const handleNativeClose = () => {
       dialog.returnValue = '';
+      // Browsers may close the dialog on a repeated Esc even if `cancel` was prevented
+      if (isOpenRef.current && !isDismissibleRef.current) {
+        dialog.showModal();
+        return;
+      }
       onCloseRef.current();
     };
 
+    dialog.addEventListener('cancel', handleCancel);
     dialog.addEventListener('close', handleNativeClose);
     return () => {
+      dialog.removeEventListener('cancel', handleCancel);
       dialog.removeEventListener('close', handleNativeClose);
     };
   }, []);
@@ -77,14 +100,15 @@ export function ModalDialog({
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDialogElement>) => {
-    if (!closeOnBackdrop) {
+    if (!closeOnBackdrop || !isDismissible) {
       return;
     }
     pressedOutsideRef.current = isOutsideBounds(event);
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDialogElement>) => {
-    if (!closeOnBackdrop) {
+    if (!closeOnBackdrop || !isDismissible) {
+      pressedOutsideRef.current = false;
       return;
     }
     if (pressedOutsideRef.current && isOutsideBounds(event)) {
@@ -109,8 +133,9 @@ export function ModalDialog({
         <button
           type="button"
           aria-label="Close dialog"
+          disabled={!isDismissible}
           onClick={() => dialogRef.current?.close()}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           <X aria-hidden="true" className="h-5 w-5" />
         </button>

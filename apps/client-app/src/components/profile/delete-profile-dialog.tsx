@@ -23,7 +23,7 @@ export function DeleteProfileDialog({
     <ModalDialog
       isOpen={isOpen}
       onClose={onClose}
-      closeOnBackdrop={!isDeleting}
+      isDismissible={!isDeleting}
       title="Delete your profile?"
       description="Your profile will be hidden immediately and scheduled for permanent deletion in 30 days."
     >
