@@ -93,6 +93,7 @@ model Post {
   postAssets PostAsset[]
 
   @@index([profileId, createdAt(sort: Desc)])
+  @@index([profileId, updatedAt(sort: Desc)])
   @@map("posts")
   @@schema("main")
 }

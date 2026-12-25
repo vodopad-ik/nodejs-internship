@@ -23,6 +23,7 @@ import { AccessGuard } from '../auth/guards/access.guard';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CreatePostDto } from './dto/create-post.dto';
+import { PostFilterQueryDto } from './dto/post-filter-query.dto';
 import { SearchPostDto } from './dto/search-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { PostsService } from './posts.service';
@@ -59,21 +60,21 @@ export class PostsController {
   @Get('my/liked')
   @ApiOperation({ summary: 'Get paginated list of posts liked by current user' })
   @ApiOkResponse({ description: 'Paginated list of liked posts' })
-  async findMyLikedPosts(@CurrentUserId() userId: string, @Query() query: PaginationQueryDto) {
+  async findMyLikedPosts(@CurrentUserId() userId: string, @Query() query: PostFilterQueryDto) {
     return this.postsService.findMyLikedPosts(userId, query);
   }
 
   @Get('my/commented')
   @ApiOperation({ summary: 'Get paginated list of posts commented by current user' })
   @ApiOkResponse({ description: 'Paginated list of commented posts' })
-  async findMyCommentedPosts(@CurrentUserId() userId: string, @Query() query: PaginationQueryDto) {
+  async findMyCommentedPosts(@CurrentUserId() userId: string, @Query() query: PostFilterQueryDto) {
     return this.postsService.findMyCommentedPosts(userId, query);
   }
 
   @Get('feed')
   @ApiOperation({ summary: 'Get user feed based on follows' })
   @ApiOkResponse({ description: 'Paginated feed posts' })
-  async getFeed(@CurrentUserId() userId: string, @Query() query: PaginationQueryDto) {
+  async getFeed(@CurrentUserId() userId: string, @Query() query: PostFilterQueryDto) {
     return this.postsService.getFeed(userId, query);
   }
 
@@ -150,5 +151,15 @@ export class PostsController {
   @ApiNotFoundResponse({ description: 'Post not found' })
   async archivePost(@Param('id') id: string, @CurrentUserId() userId: string) {
     return this.postsService.archivePost(id, userId);
+  }
+
+  @Patch(':id/unarchive')
+  @ApiOperation({ summary: 'Restore archived post by id' })
+  @ApiParam({ name: 'id', description: 'Post ID' })
+  @ApiOkResponse({ description: 'Post unarchived successfully' })
+  @ApiForbiddenResponse({ description: 'You are not allowed to modify this post' })
+  @ApiNotFoundResponse({ description: 'Post not found' })
+  async unarchivePost(@Param('id') id: string, @CurrentUserId() userId: string) {
+    return this.postsService.unarchivePost(id, userId);
   }
 }

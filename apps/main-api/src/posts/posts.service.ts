@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { NotificationType, Prisma } from '@prisma/client';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../common/constants/messages.constants';
-import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import {
+  DEFAULT_SORT_ORDER,
+  PaginationQueryDto,
+  SortOrder,
+} from '../common/dto/pagination-query.dto';
 import { extractMentionUsernames } from '../common/utils/mention.util';
 import { createPaginatedResponse, getPaginationOffsets } from '../common/utils/pagination.util';
 import { NOTIFICATION_PREVIEW_MAX_LENGTH } from '../notifications/constants/notifications.constants';
@@ -15,9 +19,20 @@ import { NotificationsProducerService } from '../notifications/notifications-pro
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreatePostDto } from './dto/create-post.dto';
+import {
+  DEFAULT_POST_SORT_BY,
+  PostFilterQueryDto,
+  PostMediaFilter,
+  PostSortBy,
+} from './dto/post-filter-query.dto';
 import { SearchPostDto } from './dto/search-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { toPostResponse } from './mappers/post.mapper';
+
+const MEDIA_MIME_PREFIX_BY_FILTER: Record<Exclude<PostMediaFilter, 'all'>, string> = {
+  image: 'image/',
+  video: 'video/',
+};
 
 @Injectable()
 export class PostsService {
@@ -109,6 +124,38 @@ export class PostsService {
         { profileId: currentProfileId },
       ],
     };
+  }
+
+  private getMediaTypeWhere(mediaType?: PostMediaFilter): Prisma.PostWhereInput {
+    if (!mediaType || mediaType === 'all') {
+      return {};
+    }
+
+    const mimePrefix = MEDIA_MIME_PREFIX_BY_FILTER[mediaType];
+    return {
+      postAssets: {
+        some: {
+          asset: { fileType: { startsWith: mimePrefix } },
+        },
+      },
+    };
+  }
+
+  private getPostOrderBy(
+    sortBy: PostSortBy = DEFAULT_POST_SORT_BY,
+    sortOrder: SortOrder = DEFAULT_SORT_ORDER,
+  ): Prisma.PostOrderByWithRelationInput[] {
+    switch (sortBy) {
+      case 'createdAt':
+        return [{ createdAt: sortOrder }, { id: 'desc' }];
+      case 'likesCount':
+        return [{ likes: { _count: sortOrder } }, { updatedAt: 'desc' }, { id: 'desc' }];
+      case 'commentsCount':
+        return [{ comments: { _count: sortOrder } }, { updatedAt: 'desc' }, { id: 'desc' }];
+      case 'updatedAt':
+      default:
+        return [{ updatedAt: sortOrder }, { id: 'desc' }];
+    }
   }
 
   private getPostInclude(currentProfileId: string) {
@@ -235,6 +282,8 @@ export class PostsService {
         where: { id },
         data: {
           content: dto.content,
+          // Explicit timestamp ensures asset-only edits (dto.content === undefined) also refresh updatedAt
+          updatedAt: new Date(),
         },
         include: this.getPostInclude(profile.id),
       });
@@ -250,12 +299,14 @@ export class PostsService {
   }
 
   async archivePost(id: string, userId: string) {
-    const { profile } = await this.getPostAndCheckOwnership(id, userId);
+    const { post, profile } = await this.getPostAndCheckOwnership(id, userId);
 
     const archivedPost = await this.prisma.post.update({
       where: { id },
       data: {
         isArchived: true,
+        // Preserve content modification timestamp so visibility toggles do not reorder posts
+        updatedAt: post.updatedAt,
       },
       include: this.getPostInclude(profile.id),
     });
@@ -263,12 +314,28 @@ export class PostsService {
     return toPostResponse(archivedPost);
   }
 
+  async unarchivePost(id: string, userId: string) {
+    const { post, profile } = await this.getPostAndCheckOwnership(id, userId);
+
+    const restoredPost = await this.prisma.post.update({
+      where: { id },
+      data: {
+        isArchived: false,
+        // Preserve original content modification timestamp so unarchiving does not bump post to top of feed
+        updatedAt: post.updatedAt,
+      },
+      include: this.getPostInclude(profile.id),
+    });
+
+    return toPostResponse(restoredPost);
+  }
+
   async findMyPosts(userId: string) {
     const profile = await this.usersService.getProfileByUserId(userId);
 
     const posts = await this.prisma.post.findMany({
       where: { profileId: profile.id, isArchived: false },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       include: this.getPostInclude(profile.id),
     });
 
@@ -280,14 +347,14 @@ export class PostsService {
 
     const posts = await this.prisma.post.findMany({
       where: { profileId: profile.id, isArchived: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       include: this.getPostInclude(profile.id),
     });
 
     return posts.map((post) => toPostResponse(post));
   }
 
-  async getFeed(userId: string, query: PaginationQueryDto) {
+  async getFeed(userId: string, query: PostFilterQueryDto) {
     const profile = await this.usersService.getProfileByUserId(userId);
     const authorIds = await this.getAcceptedFollowingIds(profile.id);
 
@@ -297,11 +364,12 @@ export class PostsService {
 
     const { skip, take } = getPaginationOffsets(query);
 
-    const where = {
+    const where: Prisma.PostWhereInput = {
       profileId: {
         in: authorIds,
       },
       isArchived: false,
+      ...this.getMediaTypeWhere(query.mediaType),
     };
 
     const [total, items] = await Promise.all([
@@ -310,7 +378,7 @@ export class PostsService {
         where,
         skip,
         take,
-        orderBy: { createdAt: 'desc' },
+        orderBy: this.getPostOrderBy(query.sortBy, query.sortOrder),
         include: this.getPostInclude(profile.id),
       }),
     ]);
@@ -325,6 +393,7 @@ export class PostsService {
 
     const where: Prisma.PostWhereInput = {
       ...visiblePostsWhere,
+      ...this.getMediaTypeWhere(searchDto.mediaType),
       content: {
         contains: searchDto.query,
         mode: 'insensitive',
@@ -339,7 +408,7 @@ export class PostsService {
         where,
         skip,
         take,
-        orderBy: { createdAt: 'desc' },
+        orderBy: this.getPostOrderBy(searchDto.sortBy, searchDto.sortOrder),
         include: this.getPostInclude(profile.id),
       }),
     ]);
@@ -417,38 +486,66 @@ export class PostsService {
     return createPaginatedResponse(items, total, query);
   }
 
-  async findMyLikedPosts(userId: string, query: PaginationQueryDto) {
+  async findMyLikedPosts(userId: string, query: PostFilterQueryDto) {
     const currentProfile = await this.usersService.getProfileByUserId(userId);
     const visiblePostsWhere = await this.getVisiblePostsWhere(currentProfile.id);
-
+    const mediaTypeWhere = this.getMediaTypeWhere(query.mediaType);
     const { skip, take } = getPaginationOffsets(query);
-    const where: Prisma.PostLikeWhereInput = {
-      profileId: currentProfile.id,
-      posts: visiblePostsWhere,
+
+    // Default to ordering by when the user liked each post unless an explicit post sortBy field is requested
+    if (!query.sortBy) {
+      const likeWhere: Prisma.PostLikeWhereInput = {
+        profileId: currentProfile.id,
+        posts: {
+          ...visiblePostsWhere,
+          ...mediaTypeWhere,
+        },
+      };
+
+      const [total, items] = await Promise.all([
+        this.prisma.postLike.count({ where: likeWhere }),
+        this.prisma.postLike.findMany({
+          where: likeWhere,
+          skip,
+          take,
+          orderBy: [{ createdAt: query.sortOrder ?? DEFAULT_SORT_ORDER }, { postId: 'desc' }],
+          include: { posts: { include: this.getPostInclude(currentProfile.id) } },
+        }),
+      ]);
+
+      const posts = items.map((like) => toPostResponse(like.posts));
+      return createPaginatedResponse(posts, total, query);
+    }
+
+    const where: Prisma.PostWhereInput = {
+      ...visiblePostsWhere,
+      ...mediaTypeWhere,
+      likes: { some: { profileId: currentProfile.id } },
     };
 
     const [total, items] = await Promise.all([
-      this.prisma.postLike.count({ where }),
-      this.prisma.postLike.findMany({
+      this.prisma.post.count({ where }),
+      this.prisma.post.findMany({
         where,
         skip,
         take,
-        orderBy: { createdAt: 'desc' },
-        include: { posts: { include: this.getPostInclude(currentProfile.id) } },
+        orderBy: this.getPostOrderBy(query.sortBy, query.sortOrder),
+        include: this.getPostInclude(currentProfile.id),
       }),
     ]);
 
-    const posts = items.map((like) => toPostResponse(like.posts));
+    const posts = items.map((post) => toPostResponse(post));
     return createPaginatedResponse(posts, total, query);
   }
 
-  async findMyCommentedPosts(userId: string, query: PaginationQueryDto) {
+  async findMyCommentedPosts(userId: string, query: PostFilterQueryDto) {
     const currentProfile = await this.usersService.getProfileByUserId(userId);
     const visiblePostsWhere = await this.getVisiblePostsWhere(currentProfile.id);
 
     const { skip, take } = getPaginationOffsets(query);
     const where: Prisma.PostWhereInput = {
       ...visiblePostsWhere,
+      ...this.getMediaTypeWhere(query.mediaType),
       comments: { some: { profileId: currentProfile.id } },
     };
 
@@ -458,7 +555,7 @@ export class PostsService {
         where,
         skip,
         take,
-        orderBy: { createdAt: 'desc' },
+        orderBy: this.getPostOrderBy(query.sortBy, query.sortOrder),
         include: this.getPostInclude(currentProfile.id),
       }),
     ]);
