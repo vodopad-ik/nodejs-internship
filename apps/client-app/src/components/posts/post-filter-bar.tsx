@@ -12,7 +12,7 @@ import {
 import { useId } from 'react';
 
 export interface PostFilterBarValue {
-  sortBy: PostSortBy;
+  sortBy?: PostSortBy;
   sortOrder: SortOrder;
   mediaType: PostMediaFilter;
 }
@@ -51,9 +51,11 @@ export interface PostFilterBarProps {
   disabled?: boolean;
   defaultValue?: PostFilterBarValue;
   sortOptions?: ReadonlyArray<PostSortOption>;
+  /** Optional label for the implicit backend default sort (when sortBy is omitted, e.g. "Date liked"). */
+  defaultSortLabel?: string;
 }
 
-function getSortOrderLabel(sortBy: PostSortBy, sortOrder: SortOrder): string {
+function getSortOrderLabel(sortBy: PostSortBy | undefined, sortOrder: SortOrder): string {
   const isCountSort = sortBy === 'likesCount' || sortBy === 'commentsCount';
   if (isCountSort) {
     return sortOrder === 'desc' ? 'Highest' : 'Lowest';
@@ -67,6 +69,7 @@ export function PostFilterBar({
   disabled = false,
   defaultValue = DEFAULT_POST_FILTER_VALUE,
   sortOptions = DEFAULT_POST_SORT_OPTIONS,
+  defaultSortLabel,
 }: PostFilterBarProps) {
   const sortSelectId = useId();
 
@@ -120,11 +123,14 @@ export function PostFilterBar({
           <select
             id={sortSelectId}
             disabled={disabled}
-            value={value.sortBy}
+            value={value.sortBy ?? ''}
             onChange={(event) => {
-              const matchedOption = sortOptions.find(
-                (option) => option.value === event.target.value,
-              );
+              const rawValue = event.target.value;
+              if (rawValue === '' && defaultSortLabel) {
+                onChange({ ...value, sortBy: undefined });
+                return;
+              }
+              const matchedOption = sortOptions.find((option) => option.value === rawValue);
               if (!matchedOption) {
                 return;
               }
@@ -135,6 +141,7 @@ export function PostFilterBar({
             }}
             className="min-h-[36px] rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
+            {defaultSortLabel ? <option value="">{defaultSortLabel}</option> : null}
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

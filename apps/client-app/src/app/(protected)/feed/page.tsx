@@ -262,8 +262,13 @@ export default function FeedPage() {
                 >
                   Create post
                 </Button>
-                <Link href={APP_ROUTES.PROFILE}>
+                <Link href={APP_ROUTES.SEARCH}>
                   <Button variant="outline" size="sm">
+                    Search posts
+                  </Button>
+                </Link>
+                <Link href={APP_ROUTES.PROFILE}>
+                  <Button variant="ghost" size="sm">
                     View profile
                   </Button>
                 </Link>

@@ -29,8 +29,10 @@ export interface PostCardProps {
   onPostUpdated: (updatedPost: PostItem) => void;
   /** True only for the first above-the-fold post so its cover media receives high LCP priority. */
   isPriority?: boolean;
-  /** Optional canonical path (e.g. /posts/:id) used by the Share button when a detail route exists. */
+  /** Optional canonical path override for the Share button; defaults to /posts/[id]. */
   sharePath?: string;
+  /** True on /posts/[id] so the timestamp does not link back to the current page. */
+  isDetailView?: boolean;
   isOwnPost?: boolean;
   onEdit?: (post: PostItem) => void;
   onToggleArchive?: (post: PostItem) => void;
@@ -87,6 +89,7 @@ export function PostCard({
   onPostUpdated,
   isPriority = false,
   sharePath,
+  isDetailView = false,
   isOwnPost = false,
   onEdit,
   onToggleArchive,
@@ -120,6 +123,7 @@ export function PostCard({
   }, []);
 
   const authorProfileHref = APP_ROUTES.profileByUsername(post.profile.username);
+  const postDetailHref = APP_ROUTES.postById(post.id);
   const authorDisplayLabel = post.profile.displayName || post.profile.username;
 
   const relativeTime = formatRelativeTime(post.updatedAt);
@@ -220,7 +224,7 @@ export function PostCard({
   const handleShare = async () => {
     setActionError(null);
 
-    const targetPath = sharePath ?? `${window.location.pathname}#post-${post.id}`;
+    const targetPath = sharePath ?? postDetailHref;
     const shareUrl = new URL(targetPath, window.location.origin).toString();
 
     if (shareTimerRef.current !== null) {
@@ -296,9 +300,21 @@ export function PostCard({
               {relativeTime ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <time dateTime={post.updatedAt} title={fullDateTime}>
-                    {relativeTime}
-                  </time>
+                  {isDetailView ? (
+                    <time dateTime={post.updatedAt} title={fullDateTime}>
+                      {relativeTime}
+                    </time>
+                  ) : (
+                    <Link
+                      href={postDetailHref}
+                      className="hover:underline"
+                      aria-label={`Open post from ${fullDateTime || relativeTime}`}
+                    >
+                      <time dateTime={post.updatedAt} title={fullDateTime}>
+                        {relativeTime}
+                      </time>
+                    </Link>
+                  )}
                 </>
               ) : null}
               {isEdited ? (

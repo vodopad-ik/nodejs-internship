@@ -2,6 +2,9 @@ export const APP_ROUTES = {
   HOME: '/',
   FEED: '/feed',
   SEARCH: '/search',
+  POSTS_LIKED: '/posts/liked',
+  POSTS_COMMENTED: '/posts/commented',
+  POSTS_ARCHIVED: '/posts/archived',
   CHATS: '/chats',
   NOTIFICATIONS: '/notifications',
   PROFILE: '/profile',
@@ -10,4 +13,5 @@ export const APP_ROUTES = {
   SIGNUP: '/signup',
   AUTH_CALLBACK: '/auth/callback',
   profileByUsername: (username: string) => `/profile/${encodeURIComponent(username)}`,
+  postById: (postId: string) => `/posts/${encodeURIComponent(postId)}`,
 } as const;

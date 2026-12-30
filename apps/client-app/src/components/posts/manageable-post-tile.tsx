@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { APP_ROUTES } from '@/config/routes';
 import { isVideoAsset } from '@/constants/media.constants';
 import type { PostItem } from '@/types/post.types';
 import {
@@ -13,10 +14,11 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 
 export interface ManageablePostTileProps {
   post: PostItem;
-  onEdit: (post: PostItem) => void;
+  onEdit?: (post: PostItem) => void;
   onToggleArchive: (post: PostItem) => void;
   onDelete: (post: PostItem) => void;
 }
@@ -45,10 +47,15 @@ export function ManageablePostTile({
   const isCoverVideo = coverAsset ? isVideoAsset(coverAsset.fileType, coverAsset.filePath) : false;
 
   const formattedDate = formatPostDate(post.updatedAt);
+  const postDetailHref = APP_ROUTES.postById(post.id);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-      <div className="relative aspect-square w-full overflow-hidden bg-zinc-950">
+      <Link
+        href={postDetailHref}
+        aria-label={`Open post by @${post.profile.username}`}
+        className="group relative block aspect-square w-full overflow-hidden bg-zinc-950"
+      >
         {coverAsset ? (
           isCoverVideo ? (
             <video
@@ -57,7 +64,7 @@ export function ManageablePostTile({
               playsInline
               preload="metadata"
               aria-label={`Post video preview by @${post.profile.username}`}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
             />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
@@ -65,7 +72,7 @@ export function ManageablePostTile({
               src={coverAsset.filePath}
               alt={`Post image preview by @${post.profile.username}`}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
             />
           )
         ) : (
@@ -95,11 +102,16 @@ export function ManageablePostTile({
             </span>
           ) : null}
         </div>
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="flex flex-col gap-2">
-          <p className="line-clamp-2 text-sm text-ink">{post.content}</p>
+          <Link
+            href={postDetailHref}
+            className="line-clamp-2 text-sm text-ink transition-colors hover:text-brand"
+          >
+            {post.content}
+          </Link>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
             <div className="flex items-center gap-3">
@@ -117,7 +129,7 @@ export function ManageablePostTile({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
-          {!post.isArchived ? (
+          {!post.isArchived && onEdit ? (
             <Button
               type="button"
               variant="outline"
