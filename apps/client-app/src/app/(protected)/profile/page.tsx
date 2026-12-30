@@ -3,6 +3,7 @@
 import { ArchivePostDialog } from '@/components/posts/archive-post-dialog';
 import { DeletePostDialog } from '@/components/posts/delete-post-dialog';
 import { ManageablePostTile } from '@/components/posts/manageable-post-tile';
+import { PostActivityNav } from '@/components/posts/post-activity-nav';
 import { PostFormModal } from '@/components/posts/post-form-modal';
 import { ProfileHeaderCard } from '@/components/profile/profile-header-card';
 import { Alert } from '@/components/ui/alert';
@@ -129,6 +130,8 @@ export default function MyProfilePage() {
         stats={stats}
         onSignOut={handleSignOut}
       />
+
+      <PostActivityNav />
 
       <section aria-label="Your posts" className="flex flex-col gap-4">
         <div className="flex flex-col items-stretch justify-between gap-3 border-b border-border pb-3 sm:flex-row sm:items-center">
